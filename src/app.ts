@@ -1,20 +1,24 @@
-import { AccountService } from "./crud/account-service";
-import { AuditService } from "./crud/audit-service";
-import { Database } from "./crud/database";
-import { OwnerService } from "./crud/owner-service";
+import { Bank } from "./bank";
+import { EventStore } from "./event-store";
+import { describe } from "./events";
 
-const db = new Database();
-const audit = new AuditService();
-const owners = new OwnerService(db);
-const accounts = new AccountService(db, audit);
+const store = new EventStore();
+const bank = new Bank(store);
 
-owners.create("steven", "Steven");
-accounts.create("current", "steven", "Current account");
-accounts.create("savings", "steven", "Savings account");
+bank.createCustomer("steven", "Steven");
+bank.openAccount("current", "steven", "Current account");
+bank.openAccount("savings", "steven", "Savings account");
 
-accounts.deposit("current", 1000);
-accounts.withdraw("current", 250);
-accounts.move("current", "savings", 500);
+bank.deposit("current", 1000);
+bank.withdraw("current", 250);
+bank.move("current", "savings", 500);
 
-console.table([...db.accounts.values()]);
-console.table(audit.entries.map(({ at, ...entry }) => entry));
+try {
+  bank.withdraw("current", 400);
+} catch (error) {
+  console.log(`Refused: ${(error as Error).message}\n`);
+}
+
+for (const { position, stream, version, event } of store.readAll()) {
+  console.log(`${position}. ${stream}@${version}: ${describe(event)}`);
+}
