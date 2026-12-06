@@ -1,9 +1,18 @@
 import { Bank } from "./bank";
 import { EventStore } from "./event-store";
-import { describe } from "./events";
+import { BalancesProjection } from "./projections/balances";
+import { StatementProjection } from "./projections/statement";
 
-const store = new EventStore();
+// A clock that moves on an hour each time it's asked, so the output is the same every run.
+let now = Date.parse("2021-09-23T09:00:00Z");
+const clock = () => new Date((now += 60 * 60 * 1000));
+
+const store = new EventStore(clock);
 const bank = new Bank(store);
+const balances = new BalancesProjection();
+const statement = new StatementProjection();
+store.subscribe((r) => balances.handle(r));
+store.subscribe((r) => statement.handle(r));
 
 bank.createCustomer("steven", "Steven");
 bank.openAccount("current", "steven", "Current account");
@@ -13,12 +22,7 @@ bank.deposit("current", 1000);
 bank.withdraw("current", 250);
 bank.move("current", "savings", 500);
 
-try {
-  bank.withdraw("current", 400);
-} catch (error) {
-  console.log(`Refused: ${(error as Error).message}\n`);
-}
-
-for (const { position, stream, version, event } of store.readAll()) {
-  console.log(`${position}. ${stream}@${version}: ${describe(event)}`);
-}
+console.log("Balances");
+console.table(balances.forCustomer("steven"));
+console.log("Statement for current");
+console.table(statement.for("current"));
