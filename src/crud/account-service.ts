@@ -1,8 +1,12 @@
 import { InsufficientFundsError, NotAllowedError, NotFoundError } from "../errors";
+import { AuditService } from "./audit-service";
 import { AccountRow, Database } from "./database";
 
 export class AccountService {
-  constructor(private db: Database) {}
+  constructor(
+    private db: Database,
+    private audit?: AuditService,
+  ) {}
 
   create(id: string, ownerId: string, name: string) {
     if (!this.db.owners.has(ownerId)) throw new NotFoundError("Owner", ownerId);
@@ -12,6 +16,7 @@ export class AccountService {
   deposit(id: string, amount: number) {
     const account = this.find(id);
     account.balance += amount;
+    this.audit?.record(id, "deposit", amount);
   }
 
   withdraw(id: string, amount: number) {
@@ -20,6 +25,7 @@ export class AccountService {
       throw new InsufficientFundsError(id, account.balance, amount);
     }
     account.balance -= amount;
+    this.audit?.record(id, "withdraw", amount);
   }
 
   move(fromId: string, toId: string, amount: number) {
@@ -33,6 +39,8 @@ export class AccountService {
     }
     from.balance -= amount;
     to.balance += amount;
+    this.audit?.record(fromId, "move out", amount);
+    this.audit?.record(toId, "move in", amount);
   }
 
   delete(id: string) {
